@@ -439,6 +439,20 @@
   align-items: center;
 }
 
+.cards.layout-list .bookmark-row:nth-child(even):not(.active):not(.selected) {
+  background: var(--color-surface-row-alt);
+}
+
+.cards.layout-list .bookmark-row:nth-child(odd):not(.active):not(.selected) {
+  background: var(--color-surface);
+}
+
+.cards.layout-list .bookmark-row:nth-child(even):not(.active):not(.selected):hover,
+.cards.layout-list .bookmark-row:nth-child(odd):not(.active):not(.selected):hover,
+.cards.layout-list .bookmark-row:focus-within:not(.active):not(.selected) {
+  background: var(--color-surface-subtle);
+}
+
 .cards.layout-list .bookmark-row.active,
 .cards.layout-list .bookmark-row.selected:not(.active),
 .cards.layout-list .bookmark-row.active.selected {

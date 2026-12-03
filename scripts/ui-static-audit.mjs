@@ -99,6 +99,9 @@ const componentsCss = read('public/css/components.css');
 if (!componentsCss.includes('.toolbar-mode-badge') || !componentsCss.includes('.bulk-mode-hint') || !componentsCss.includes('.toolbar-shortcut-hints')) {
   failures.push('RA-FE-002 toolbar semantic hints must have bounded component styles');
 }
+if (!componentsCss.includes('.cards.layout-list .bookmark-row:nth-child(even)') || !componentsCss.includes('var(--color-surface-row-alt)')) {
+  failures.push('RA-FE-020 bookmark list rows must use subtle alternating surfaces');
+}
 if (!appSource.includes('renderSidebarVirtualList') || !appSource.includes('scheduleSidebarAuxiliaryVirtualRender') || !appSource.includes('SIDEBAR_AUX_VIRTUAL_THRESHOLD')) {
   failures.push('RA-FE-003 auxiliary sidebar lists must use shared virtual scrolling helpers');
 }
