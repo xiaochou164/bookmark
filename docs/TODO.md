@@ -416,23 +416,9 @@ BK-AUD-201 最新增量（2026-11-24）：AI rules processor 已抽到 `src/work
 
 BK-AUD-201 最新增量（2026-11-18）：Worker task health/realtime snapshot helper 已抽到 `src/worker/taskSummaries.mjs`，Worker 主入口降至 6,433 行；新增两项租户边界、DLQ 与提醒过滤测试。目标 2/2、全套 `npm test` 63/63，docs/UI/CF/extension 本地门禁通过；Docker 镜像启动后 `/api/health` 返回 200；GitHub CI run `44328101550`（16 步）与 Docker PR build run `44328102056` 均通过，BK-AUD-201 仍未完成。
 
-BK-AUD-201 最新增量（2026-11-25）：AI 集合摘要 dialog 的状态、结果渲染、复制/清理、请求和代表书签定位已从 `public/app.mjs` 抽至 `public/js/app/folderSummary.mjs`，入口降至 8,072 行（315.7KiB）；新增 `tests/folder-summary-ui.test.js` 3 项回归，覆盖 escaping、无集合提示和切换集合后的旧响应抑制；静态审计新增 RA-FE-014。`npm test` 90/90、`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过，`ui:browser` 101/8/16 与 Docker build/start/healthy 通过；代码 head `92e3637` 的 hosted CI `45568954972`（16/16）与 Docker workflow `45568955075` 均成功，BK-AUD-201 保持未完成。
+BK-AUD-201 最新增量（2026-11-25）：AI 集合摘要 dialog 的状态、结果渲染、复制/清理、请求和代表书签定位已从 `public/app.mjs` 抽至 `public/js/app/folderSummary.mjs`，入口降至 8,072 行（315.7KiB）；新增 `tests/folder-summary-ui.test.js` 3 项回归，覆盖 escaping、无集合提示和切换集合后的旧响应抑制；静态审计新增 RA-FE-014。`npm test` 90/90、`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过，`ui:browser` 101/8/16 与 Docker build/start/healthy 通过，hosted 待推送后复验，BK-AUD-201 保持未完成。
 
-BK-AUD-201 最新增量（2026-11-25）：AI 书签问答 dialog 的上下文、答案/出处渲染、请求和详情忙碌态已从 `public/app.mjs` 抽至 `public/js/app/aiQa.mjs`，入口降至 7,845 行（306.7KiB）；新增 `tests/ai-qa-ui.test.js` 3 项回归，覆盖答案/出处 escaping、切换书签后的旧响应抑制和空问题提示；静态审计新增 RA-FE-015。`npm test` 93/93、`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 和 `ui:browser` 101/8/16 通过，Docker build/start/healthy 通过；代码 head `0581c1f` 的 hosted CI `45570660662`（16/16）与 Docker workflow `45570660649` 均成功，BK-AUD-201 保持未完成。
-
-## 2026-11-26 本轮续作记录
-
-- **已完成**：继续完成前端 AI 交互域整改；新增 `public/js/app/folderSummary.mjs` 与 `public/js/app/aiQa.mjs`，分别拆分 AI 集合摘要和 AI 书签问答；新增 `RA-FE-014`、`RA-FE-015` 静态审计规则及 6 项 UI 单测。
-- **已验证**：`npm test` 93/93；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；`ui:browser` 101 张页面截图、8 项 E2E、16 张扩展截图通过；Docker build/start/healthy 通过；hosted CI `45571148122`、Docker `45571148109` 成功。
-- **提交**：`12b7589`、`5ca7ea3`、`92e3637`、`0f27d36`、`cff67f0`、`0581c1f`、`683a291`。
-- **未完成**：`BK-AUD-201` 仍保持 `[ ]`。剩余前端高耦合域包括设置页、搜索结果渲染、详情按钮/AI 操作装配，以及部分 `public/app.mjs` 大型入口；不得将本轮记录误解为全项目审计完成。
-- **继续要求**：新对话从当前分支和最新提交 `683a291` 继续，先读取本文件最新记录，再继续拆分并验证剩余前端域。
-
-## 2026-11-26 BK-AUD-201 前端续作：详情、搜索结果与设置任务域
-
-- **已完成**：详情页保存/编辑/删除/恢复、预览/阅读、详情 header 与 More 菜单、AI 自动标签/标题清洗/摘要/阅读摘要/高亮摘要/文件夹建议/问答/相关推荐及详情导航已抽至 `public/js/app/detailActions.mjs`；新增 `tests/detail-actions-ui.test.js` 3 项回归。
-- **已完成**：基础/高级搜索结果请求、分页与 load-more、元数据、loading/error、结果去重、活动书签/选择清理已抽至 `public/js/app/searchResults.mjs`；新增 `tests/search-results-ui.test.js` 3 项回归，并修复建议词控制器初始化时的 `loadBookmarks` TDZ。
-- **已完成**：设置页任务确认、进度、成功/失败输出、重试和 HTML escaping 已抽至 `public/js/settingsDialogs.mjs`；新增 `tests/settings-dialogs-ui.test.js` 3 项回归。
-- **验证**：本轮目标测试 9/9；全套 `npm test` 102/102；`npm run ui:check` 通过（入口 299.0KiB / 420KiB，CSS 176.2KiB，index DOM 730/750，settings DOM 556/560）；`npm run ui:browser` 通过（101/8/16）；Docker build/start/healthy 通过，隔离容器 `/api/health` 返回 `ok:true`；本轮 hosted CI `45784164584`（16/16）与 Docker workflow `45784164590` 均成功。浏览器审计生成的截图已恢复既有审阅基线。
-- **入口变化**：`public/app.mjs` 降至 7,589 行（306,216 bytes），`public/settings.mjs` 降至 1,678 行（70,483 bytes）；静态审计新增 `RA-FE-016`、`RA-FE-017`、`RA-FE-018`。
-- **未完成**：`BK-AUD-201` 继续保持 `[ ]`；设置页剩余主渲染/事件装配、搜索/详情残余入口耦合，以及 Worker/Node 其他大型入口仍需后续分阶段拆分。本轮不合并、不部署生产、不访问真实用户数据。
+- BK-AUD-201 最新增量（2026-12-03）：设置页 Token、会话、设备、共享、公开链接、审计、产品和备份列表渲染已从 `public/settings.mjs` 抽至 `public/js/settingsData.mjs`，设置入口降至 1,396 行；新增 `tests/settings-data-ui.test.js` 3 项回归，覆盖 folder option escaping/排序、Token revoke URL 编码、公开链接 toggle 状态反馈；静态审计新增 RA-FE-019。`npm test` 105/105、`ui:check`、`ui-browser-audit` 101 张、`ui-e2e-audit` 8 项、扩展 UI 16 张、Docker build/start/health 通过；截图已更新到本轮浏览器验证结果；代码 head `048cf8c` 的 hosted CI `47084752129` 和 Docker workflow `47084752233` 均成功，BK-AUD-201 保持未完成。
+- BK-AUD-201 UI 增量（2026-12-03）：列表布局新增轻量交替行底色 token，普通行使用 `surface / surface-row-alt`，hover/focus、选中和当前详情状态保持独立优先级；暗色主题同步提供 row-alt 色阶。静态审计新增 RA-FE-020，`ui:check` 和 `ui-browser-audit` 101 张通过，截图已更新；代码 head `48a3633` 的 hosted CI `47088247889` 与 Docker workflow `47088248022` 均成功，BK-AUD-201 保持未完成。
+- 生产部署状态（2026-12-03）：已获授权执行 `npm run cf:release`；本地 Worker 检查、D1 本地/远端幂等迁移和 Worker 上传成功，版本 `e266cf50-311b-4460-adf4-6e8941d71b8b` 部署到 `rainbow.obsidian-universal-sync-staging.workers.dev`。生产路由 `bookmark.sundays.ink/*` 因当前 Cloudflare OAuth 账号不含 `sundays.ink` zone（code 10083）未更新；生产远端 smoke 另因 D1 免费层每日 row read limit 超限而在未创建 smoke 数据前失败。需切换到拥有该 zone 的 Cloudflare 账号并等待/升级 D1 配额后再做生产域切换验收。
+- 生产部署复核（2026-12-03）：已切换到拥有 `sundays.ink` 的 Cloudflare 账号并完成生产路由更新，Worker 版本 `ade2896c-7225-421a-b972-02a21321638e`，远端 D1 migration 成功；`/api/health` 返回 200。为避免每次冷启动重复执行 32 条 schema DDL，新增 `app_meta.schema_version` 快速路径及回归测试。`npm test` 106/106、`cf:check`、`cf:smoke` 通过；生产远端 smoke 仍在 register 前因 D1 免费层每日 row read limit 超限停止，未创建临时账号或读取真实用户数据。待配额恢复或升级后重跑 7 项远端 smoke。

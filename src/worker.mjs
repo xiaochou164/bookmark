@@ -740,6 +740,13 @@ function ensureSchema(env) {
   ensureD1(env);
   if (schemaReadyPromises.has(env.DB)) return schemaReadyPromises.get(env.DB);
   const ready = (async () => {
+    let marker = null;
+    try {
+      marker = await env.DB.prepare('SELECT value_text as valueText FROM app_meta WHERE meta_key = ?1').bind('schema_version').first();
+    } catch (error) {
+      if (!/no such table|no such column/i.test(String(error?.message || error))) throw error;
+    }
+    if (String(marker?.valueText || '') === String(SCHEMA_VERSION)) return;
     const statements = SCHEMA_SQL
       .split(/;\s*\n/g)
       .map((statement) => statement.trim())
@@ -5720,6 +5727,12 @@ async function fetchHandler(request, env) {
       if (authRedirect) return authRedirect;
       return await handleAssets(request, env, url);
     } catch (error) {
+      console.error('worker request failed', {
+        requestId,
+        path: url.pathname,
+        code: String(error?.code || 'INTERNAL_ERROR'),
+        message: String(error?.message || error || 'Unknown error')
+      });
       return errorResponse(Number(error?.status || 500) >= 500 ? 'Internal server error' : (error?.message || 'Request failed'), {
         status: Number(error?.status || 500),
         code: String(error?.code || 'INTERNAL_ERROR'),

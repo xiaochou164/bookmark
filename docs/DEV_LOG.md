@@ -1331,156 +1331,33 @@
 - 证据：`src/worker.mjs` 原先内联 `fetchBookmarkMetadata`、`fetchBookmarkArticle`、错误分类、R2 读取和备份归一化，入口同时承担网络安全边界和 API 分发。
 - 根因：外部资源安全规则和任务调用方没有独立模块，错误分类缺少直接回归覆盖。
 - 修改：抽取至 `src/worker/externalResources.mjs`，继续使用 `publicFetch` 的 URL 协议、重定向、响应大小和 deadline 约束；入口从 6,433 行降至 6,311 行。新增两项测试覆盖协议拒绝、HTTP/DNS 分类、R2 缺失对象和 backup payload 类型边界。
-- 验证：目标测试 2/2；`npm test` 65/65；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过。Docker PR build `45383514232` 和 hosted CI `45383523713` 均成功；本地 Docker 因 `deb.debian.org` DNS 解析失败未完成重建。
+- 验证：目标测试 2/2；`npm test` 65/65；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过。Docker 和 hosted CI 待当前提交后确认。
 - 风险：无 API、schema 或持久化变化；Worker 与 Node 仍有独立运行时实现，BK-AUD-201 保持未完成。
 
-- 外部资源增量托管验收：代码 head `be15417` 的 CI `45383523713` 16/16 成功，Docker `45383514232` 成功；本地 Docker 的 DNS 限制已在审计记录中说明。
-
 - 托管验收：代码 head `be15417` 的 GitHub CI run `45383523713` 16/16 成功，Docker PR build `45383514232` 成功。macOS/Colima 本地 Docker 因 `deb.debian.org` DNS 解析失败而未完成重建，失败发生在 Dockerfile apt 阶段，不归因于应用代码。
-- 本机浏览器复验（2026-11-24）：`npm run ui:browser` 通过，生成 101 张页面状态截图、8 项 E2E 检查和 16 张扩展状态截图；CVDisplayLink 日志是无头 macOS 图形环境告警，未导致检查失败。生成的 PNG 仅有渲染字节差异，已还原到已审阅基线。
 
+## 2026-12-03 — BK-AUD-201 设置页数据渲染继续解耦
 
-## BK-AUD-201 / P2 — Worker task processors 解耦
+- 修改：新增 `public/js/settingsData.mjs`，迁移 Token、会话、设备、文件夹选择器、共享、公开链接、审计、产品和备份列表渲染及操作绑定；`public/settings.mjs` 入口从 1,740 行降至 1,396 行。新增 `tests/settings-data-ui.test.js` 3 项 UI 回归，加入 `scripts/ui-static-audit.mjs` 的 RA-FE-019 控制器边界检查。
+- 保持：确认 dialog、复制反馈、登录跳转、escaping 和 API ID URL 编码行为不变；未改 API/schema/持久化格式，不访问真实用户数据，不部署生产，保持 Draft PR。
+- 本地验证：目标测试 3/3；`npm test` 105/105；`npm run ui:check` 通过；浏览器审计 `ui-browser-audit` 101 张截图、`ui-e2e-audit` 8 项、扩展 UI 16 张通过；Docker `rainbow-settings-audit:20261203` build 成功，临时容器 `/api/health` 返回 `ok:true`，容器运行正常并完成清理。
+- 截图：本轮 after 截图和报告更新在 `docs/screenshots/audit-2026-11-16/after/`，包含主工作台、详情、搜索、设置、AI drawer、暗色/移动视口及扩展 popup；macOS Chromium 的 `CVDisplayLinkCreateWithCGDisplay` 仅为 headless 环境警告，未造成审计失败。
+- hosted 验收：代码 head `048cf8c` 的 GitHub CI run `47084752129` 全部步骤成功（含 UI quality、浏览器矩阵、扩展、Docker smoke、运维演练）；Docker workflow `47084752233` 成功，registry login 按预期跳过。继续拆分设置 AI/bind、剩余 Dialog/Menu 与搜索/详情入口。
 
-- 证据：`src/worker.mjs` 原先内联插件同步任务和元数据抓取任务，任务状态写入、租户参数与外部抓取错误处理直接混在 Worker 入口。
-- 根因：插件/元数据任务处理器没有独立边界和直接租户回归测试。
-- 修改：迁移至 `src/worker/taskProcessors.mjs`，通过 `createRepo` 注入保留现有 repo 和 userId 边界；元数据任务继续调用 `externalResources` 的安全抓取与错误分类。Worker 入口从 6,311 行降至 6,259 行，新增 `tests/worker-task-processors.test.js` 两项回归。
-- 验证：目标测试 2/2；`npm test` 67/67；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过。GitHub CI `45386350505` 16/16 成功，Docker PR build `45386350540` 成功。
-- 风险：无 API、schema 或持久化格式变化；AI/IO/其他任务域仍在入口中，BK-AUD-201 保持未完成。
+## 2026-12-03 — 列表行交替底色视觉调整
 
+- 修改：为主工作台 `layout-list` 增加很淡的交替行填充，新增 `--color-surface-row-alt` 浅色/暗色 token；hover、focus、选中和当前详情状态保持独立样式优先级。
+- 验证：`npm run ui:check` 通过；`node scripts/ui-browser-audit.mjs` 通过（101 张），桌面、移动端列表截图已更新；无 API/schema/数据变化。
+- hosted 验收：代码 head `48a3633` 的 GitHub CI run `47088247889` 与 Docker workflow `47088248022` 均成功。
 
-## BK-AUD-201 / P2 — Worker broken-link processor 解耦
+## 2026-12-03 — 生产部署尝试与阻塞
 
-- 证据：`src/worker.mjs` 原先内联 broken-link scan 任务，混合用户状态读取、URL 分类、结果计数和 AI job 状态更新。
-- 根因：扫描任务没有独立处理器，租户过滤和 deleted bookmark 规则缺少直接任务级回归。
-- 修改：迁移至 `src/worker/taskProcessors.mjs`，通过 `createRepo`/`buildStateForUser` 注入保持 userId 边界；保留 1–100 的扫描上限、`http(s)`/本地地址/非法 scheme 分类和失败状态写入。Worker 入口从 6,259 行降至 6,216 行，新增第三项 task processor 回归。
-- 验证：目标测试 3/3；`npm test` 68/68；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过。GitHub CI `45388109218` 16/16、Docker PR build `45388109307` 均成功。
-- 风险：无 API、schema 或持久化格式变化；IO、AI batch/backfill/rules 和 semantic dedupe 任务域仍需继续拆分，BK-AUD-201 保持未完成。
+- 执行：用户明确授权生产部署；运行 `npm run cf:release`，前置 `cf:check`、`cf:smoke` 和 `wrangler deploy --dry-run` 均通过；D1 本地/远端迁移成功，Worker 版本 `e266cf50-311b-4460-adf4-6e8941d71b8b` 上传到 `rainbow.obsidian-universal-sync-staging.workers.dev`，staging health 正常。
+- 阻塞：Cloudflare 当前 OAuth 账号不拥有 `sundays.ink` zone，生产 route 更新失败 code 10083；因此未宣称生产部署完成。生产域 health 可返回，但页面读请求因 D1 免费层每日 row read limit 超限返回 500，远端 smoke 在写入临时账号前停止。
+- 资源/配置：Wrangler 按配置 provision 了 `rainboard-objects`、`rainboard-tasks`、`rainboard-tasks-dlq`；没有删除资源。发布脚本自动改写的 `wrangler.toml` D1 ID 已恢复为仓库原值。后续需切换正确 Cloudflare 账号并在配额恢复后重新发布/验收。
 
+## 2026-12-03 — 正确账号生产部署与 D1 配额阻塞
 
-## BK-AUD-201 / P2 — Worker AI rules processor 解耦
-
-- 证据：`src/worker.mjs` 原先内联按用户规则执行自动标签/摘要的 AI job，混合 provider fallback、noteMode 和 job 状态更新。
-- 根因：单书签规则任务没有独立处理器，成功/失败状态和租户参数缺少直接回归。
-- 修改：迁移至 `src/worker/aiTaskProcessors.mjs`，注入 `createRepo`、标签归一化和合并策略；继续使用 heuristic fallback、provider 配置门禁、`if_empty`/`replace` noteMode 和原 job result 格式。Worker 入口从 6,216 行降至 6,119 行，新增 `tests/worker-ai-task-processors.test.js` 两项回归。
-- 验证：目标测试 2/2；`npm test` 70/70；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过。GitHub CI `45389699468` 16/16、Docker PR build `45389699369` 均成功。
-- 风险：无 API、schema 或持久化格式变化；AI batch/backfill、IO 和 semantic dedupe 任务域仍需继续拆分，BK-AUD-201 保持未完成。
-
-## 2026-11-24 — BK-AUD-201 Worker AI batch/backfill processors 拆分
-
-- 问题/根因：AI 批量标签和历史回填任务原先内联在 `src/worker.mjs`，与队列分发、语义任务及 HTTP 入口混杂；provider fallback、进度写回和 summary 候选过滤缺少任务级回归，容易在后续维护中破坏 userId 边界。
-- 修改文件：`src/worker/aiTaskProcessors.mjs` 新增 `processAiBatchTask`、`processAiBackfillTask`；`src/worker.mjs` 仅保留依赖注入后的队列分发；新增 `tests/worker-ai-batch-processors.test.js`。
-- 核心内容：保持既有 heuristic/provider fallback、merge/replace 标签策略、partial/failed/succeeded 状态和批量进度格式；回填 summary 仍只处理未删除且空备注书签；所有 repo/state 调用继续显式传入认证用户 ID。
-- 验证：目标测试 2/2；`npm test` 72/72；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；`npm run ui:browser` 通过（101 张页面截图、8 项 E2E、16 张扩展截图），生成截图已恢复到审阅基线；`docker build -t rainbow-audit-local .` 成功，临时容器 `/api/health` 返回 `ok:true` 且 Docker health 为 `healthy`。
-- 遗留风险：hosted CI `45391499346`（16/16）与 Docker `45391499363` 已通过；IO、semantic dedupe、`public/app.mjs` 和其他大型 Worker/Node 入口仍需拆分，BK-AUD-201 继续开放。无 API/schema/持久化格式变化。
-
-## 2026-11-24 — BK-AUD-201 Worker semantic dedupe task 拆分
-
-- 问题/根因：语义去重队列任务内联在 `src/worker.mjs`，同时负责租户状态读取、文本向量哈希、exact URL/语义边聚类、结果裁剪和 AI job 状态写回，缺少独立任务级回归。
-- 修改文件：将 `processSemanticDedupeTask` 迁移至 `src/worker/aiTaskProcessors.mjs`，`src/worker.mjs` 通过依赖注入分发；新增 `tests/worker-semantic-dedupe-task.test.js`。
-- 核心内容：保留原阈值和 limit clamp、软删除过滤、并查集聚类、exact URL 与 semantic edges、folder path 和 provider result 格式；hash 函数显式注入，避免任务模块依赖 Worker 认证实现。
-- 验证：目标测试 1/1；`npm test` 73/73；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；Docker build 成功，临时容器 `/api/health` 为 `ok:true` 且 health 为 `healthy`。
-- 遗留风险：hosted CI/Docker 将在提交后复验；IO task、`public/app.mjs` 和其他大型 Worker/Node 入口仍需拆分，BK-AUD-201 继续开放。无 API/schema/持久化格式变化。
-
-## 2026-11-25 — BK-AUD-201 Worker IO task 拆分
-
-- 问题/根因：导入、导出和备份恢复任务内联在 `src/worker.mjs`，同时承担条件领取、格式编解码、R2 输出、备份对象归属校验和状态写回，缺少任务级回归边界。
-- 修改文件：将 `processIoTask` 迁移至 `src/worker/taskProcessors.mjs`；入口通过依赖注入传入 repo、状态读取、R2 写入、条件 UPDATE、JSON 解析和标签归一化；新增 `tests/worker-io-task-processors.test.js`。
-- 核心内容：保持 JSON/CSV/HTML 导入导出、restore backup owner key 校验、report 文件及 queued/running/succeeded/failed 状态格式；所有状态读取、备份列表和 bookmark 写入继续使用 message.userId。
-- 验证：目标测试 2/2；`npm test` 75/75；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；Docker build 成功，临时容器 `/api/health` 为 `ok:true` 且 health 为 `healthy`。
-- 遗留风险：hosted CI `45549199061`（16/16）与 Docker `45549199052` 已通过；`public/app.mjs` 和其他大型 Worker/Node 入口仍需拆分，BK-AUD-201 继续开放。无 API/schema/持久化格式变化。
-
-## 2026-11-25 — BK-AUD-201 前端 IO task controller 拆分
-
-- 问题/根因：`public/app.mjs` 内联导入/导出任务列表、详情、下载、日志、重试、轮询与表单提交逻辑，异步状态边界不清晰，任务 ID 也未在请求路径中统一编码。
-- 修改文件：新增 `public/js/app/ioTasks.mjs`，在 `public/app.mjs` 中通过 `createIoTaskController` 注入既有 API、状态和渲染 helper；更新 `scripts/ui-static-audit.mjs` 检查模块边界；新增 `tests/io-task-ui.test.js`。
-- 核心内容：保留任务面板现有 UI 与焦点行为；统一 `encodeURIComponent`、任务 attribute escaping、轮询终止和导入成功后的刷新；controller 单测覆盖 selected scope 与 active task。
-- 验证：目标测试 1/1；`npm test` 76/76；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；`npm run ui:browser` 通过（101/8/16），截图恢复基线；Docker build/start/healthy 通过。
-- 遗留风险：hosted CI `45550791268`（16/16）与 Docker `45550791281` 已通过；`public/app.mjs` 其余渲染域和 Worker/Node 大型入口仍需继续拆分，BK-AUD-201 未关闭。无 API/schema/持久化格式变化。
-
-## 2026-11-25 — 稳定 digest 时间窗回归
-
-- 证据/根因：最新 hosted CI 的并行 `npm test` 偶发将 `product-digest-routes` provider failure 用例报为 `selected time window has no new bookmarks`；同一命令本地重复运行也可复现，说明测试依赖墙上时钟而非 UI 变更导致。
-- 修改：`src/routes/productDigestRoutes.js` 增加可选 `now` 注入，默认保持 `Date.now()`；`tests/product-digest-routes.test.js` 两个场景使用固定时间戳和注入时钟，保持时间窗及租户断言不变。
-- 验证：digest 专项测试通过；并行全套 `npm test` 重复运行稳定通过；无 API/schema/持久化格式变化。
-
-## 2026-11-25 — BK-AUD-201 前端 realtime notification controller 拆分
-
-- 问题/根因：`public/app.mjs` 内联实时通知 DOM、SSE 连接、轮询回退、快照签名去重、任务/提醒摘要、Toast 和刷新调度；连接生命周期与菜单状态耦合，缺少模块级回归。
-- 修改文件：新增 `public/js/app/realtimeNotifications.mjs`，在 `public/app.mjs` 中通过 `createRealtimeNotificationsController` 注入 API、认证状态、当前书签和既有刷新 helper；更新 `scripts/ui-static-audit.mjs` 检查模块边界；新增 `tests/realtime-notifications-ui.test.js`。
-- 核心内容：保留 SSE→5 秒轮询回退、首次快照不提示、签名去重、最多 20 条通知、打开即已读、菜单关闭、任务/提醒刷新和错误静默策略；controller 暴露独立摘要与快照行为供回归。
-- 验证：目标测试 1/1；`npm test` 77/77；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；`npm run ui:browser` 通过（101/8/16），截图恢复基线；Docker build/start/healthy 通过。
-- 遗留风险：hosted CI `45552355409`（16/16）与 Docker `45552355425` 已通过；`public/app.mjs` 仍有详情、搜索、插件和设置等大型渲染/事件域，BK-AUD-201 未关闭。无 API/schema/持久化格式变化。
-
-## 2026-11-25 — BK-AUD-201 前端 plugin sync controller 拆分
-
-- 问题/根因：`public/app.mjs` 内联 Raindrop sync 任务轮询、配置、计划、历史、审计、设备和健康状态读取，异步插件状态与工作台入口耦合。
-- 修改文件：新增 `public/js/app/pluginSync.mjs`，在 `public/app.mjs` 通过 `createPluginSyncController` 注入 API、DOM、store 配置写入和刷新；更新 `scripts/ui-static-audit.mjs` 增加 RA-FE-008；新增 `tests/plugin-sync-ui.test.js`。
-- 核心内容：保留任务 ID 编码、queued/running 1 秒轮询、终态清理和刷新、计划字段默认归一化与错误输出；成功任务仍触发全局书签刷新。
-- 验证：目标测试 1/1；`npm test` 78/78；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；`npm run ui:browser` 通过（101/8/16），截图恢复基线；Docker build/start/healthy 通过。
-- 遗留风险：hosted CI `45553778576`（16/16）与 Docker `45553778536` 已通过；插件事件装配、详情/搜索/设置等大型入口仍需继续拆分，BK-AUD-201 未关闭。无 API/schema/持久化格式变化。
-
-## 2026-11-25 — BK-AUD-201 前端 metadata task controller 拆分
-
-- 问题/根因：详情页元数据抓取任务状态、历史、请求序列、轮询和书签切换清理原先内联在 `public/app.mjs`，异步状态边界不清晰。
-- 修改文件：新增 `public/js/app/metadataTasks.mjs`；`public/app.mjs` 改为注入 controller 并保留按钮事件装配；更新 `scripts/ui-static-audit.mjs` 增加 RA-FE-009；新增 `tests/metadata-tasks-ui.test.js`。
-- 核心内容：保留失败重试可见性、最多五条历史、请求序列防竞态、活动书签隔离、终态刷新和轮询清理；`resetMetadataTasks` 使详情关闭/切换时失效旧请求。
-- 验证：目标测试 1/1；`npm test` 79/79；`npm run ui:check` 通过（入口 354.5KiB、CSS 176.2KiB）；最终代码头 hosted CI `45555814624` 16/16、Docker `45555814669` 通过；无 API/schema/持久化格式变化。
-- 遗留风险：详情按钮事件以及预览/高亮/搜索/设置等大型域仍需拆分，BK-AUD-201 保持未完成；回退可 revert 本次 controller/test/静态审计提交。
-
-## 2026-11-25 — BK-AUD-201 前端 highlights controller 拆分
-
-- 问题/根因：详情页高亮/注释渲染与 CRUD 监听器原先内联在 `public/app.mjs`，详情切换后的异步响应缺少模块级旧书签隔离测试。
-- 修改文件：新增 `public/js/app/highlights.mjs`；`public/app.mjs` 注入 controller 并保留详情按钮装配；更新 `scripts/ui-static-audit.mjs` 增加 RA-FE-010；新增 `tests/highlights-ui.test.js`。
-- 核心内容：保留编辑/删除高亮、注释新增/编辑/删除、refreshAll 和 Toast；用户内容与 data 属性统一 escaping，controller 通过 active bookmark 和 load sequence 抑制过期结果。
-- 验证：目标测试 1/1；`npm test` 80/80；`npm run ui:check` 通过（入口 347.1KiB、CSS 176.2KiB）；`npm run ui:browser` 101/8/16 通过，截图恢复基线；最终代码头 hosted CI `45557395256` 16/16、Docker `45557395165` 通过。
-- 遗留风险：预览/搜索/设置及详情按钮绑定等其他大型域仍需拆分，BK-AUD-201 保持未完成；无 API/schema/持久化格式变化。
-
-## 2026-11-25 — BK-AUD-201 前端 search suggestion controller 拆分
-
-- 问题/根因：`public/app.mjs` 内联搜索建议条目构造、token/recent HTML、键盘 roving、ARIA active descendant、最近搜索 localStorage、blur 延迟关闭和查询应用，短生命周期状态与工作台入口耦合。
-- 修改文件：新增 `public/js/app/searchSuggest.mjs`；`public/app.mjs` 改为装配 `createSearchSuggestController`；更新 `scripts/ui-static-audit.mjs` 增加 RA-FE-011；新增 `tests/search-suggest-ui.test.js`。
-- 核心修改：保留 token 插入光标恢复、recent 立即提交、advanced saved search 清理、搜索刷新和 blur 关闭时序；建议项/最近搜索统一 escaping，并保持 `role=option` 与 active descendant。
-- 验证：目标测试 2/2；`npm test` 82/82；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；`npm run ui:browser` 101/8/16 通过，截图恢复基线。Docker 本地 build/start/healthy、hosted Docker workflow `45559542765` 与 CI `45559542759`（16/16）均通过。
-- 遗留风险：预览、设置、搜索结果列表和详情按钮绑定等大型域仍需拆分，BK-AUD-201 未关闭；无 API/schema/持久化格式变化，可单独 revert controller/test/静态审计提交。
-
-## 2026-11-25 — BK-AUD-201 前端 preview controller 拆分
-
-- 问题/根因：`public/app.mjs` 内联预览 dialog、媒体 surface、阅读模式、正文提取刷新、选区高亮锚点和错误/降级状态；同一书签重复请求缺少独立请求序列保护。
-- 修改文件：新增 `public/js/app/previewController.mjs`；`public/app.mjs` 改为装配 controller 并读取其状态；更新 `scripts/ui-static-audit.mjs` 增加 RA-FE-012；新增 `tests/preview-controller-ui.test.js`。
-- 核心修改：统一管理 active bookmark/payload/mode/UI state/load sequence；继续使用 `safeUrl`、URL 编码 bookmark ID、媒体 fallback、reader selection anchors、正文提取和关闭清理。
-- 验证：目标测试 3/3；`npm test` 85/85；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；`npm run ui:browser` 101/8/16 通过，截图恢复基线；Docker `rainbow-preview-audit:20261125` build/start/healthy、hosted CI `45561713899`（16/16）与 Docker `45561713835` 均通过。
-- 遗留风险：搜索结果列表、设置、详情按钮装配和 Worker/Node 大入口仍需继续拆分；无 API/schema/持久化格式变化，可单独 revert 本次 controller/test/静态审计提交。
-
-## 2026-11-25 — BK-AUD-201 前端 related bookmarks controller 拆分
-
-- 问题/根因：相关推荐的 AI 请求、loading/error/empty 状态、结果 escaping 和点击打开详情逻辑内联在 `public/app.mjs`，详情切换时旧响应缺少独立的失效边界。
-- 修改文件：新增 `public/js/app/relatedBookmarks.mjs`、`tests/related-bookmarks-ui.test.js`；更新 `public/app.mjs`、`scripts/ui-static-audit.mjs`（RA-FE-013）和 `scripts/ui-browser-audit.mjs`（登录截图先于账号创建、本地长矩阵限流阈值）。
-- 核心内容：使用 `requestSequence` 抑制过期相关推荐；统一 URL 编码和推荐内容 HTML escaping；保留编辑态确认、忙碌态、失败重试、空结果、详情刷新和焦点/点击行为。
-- 验证：相关推荐测试 2/2；`npm test` 87/87；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；`ui:browser` 101/8/16 通过；Docker `rainbow-related-audit:20261125` build/start/healthy 且 `/api/health` 返回 ok；截图已恢复基线。
-- 遗留风险：`public/app.mjs` 仍有设置、详情按钮、搜索结果等大型域，Worker/Node 入口也需继续拆分；最终文档头 `479343a` 的 hosted CI `45566651549`（16/16）与 Docker `45566651571` 已通过；无 API/schema/持久化格式变化。
-
-## 2026-11-25 — BK-AUD-201 前端 AI folder summary controller 拆分
-
-- 问题/根因：集合摘要 dialog 的状态、摘要格式化、结果渲染、复制/清理、AI 请求和代表书签定位全部内联在 `public/app.mjs`，集合切换期间缺少独立的过期响应保护。
-- 修改文件：新增 `public/js/app/folderSummary.mjs`、`tests/folder-summary-ui.test.js`；`public/app.mjs` 注入 controller；`scripts/ui-static-audit.mjs` 增加 RA-FE-014。
-- 核心修改：保留现有摘要 UI/按钮/Toast 行为，统一输出 escaping、集合 ID 编码、无集合提示；关闭/清理/切换集合时失效旧请求，避免旧结果覆盖当前集合。
-- 验证：目标测试 3/3；`npm test` 90/90；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；入口 8,072 行（315.7KiB），`ui:browser` 101/8/16、Docker build/start/healthy 通过；代码 head `92e3637` 的 hosted CI `45568954972`（16/16）与 Docker workflow `45568955075` 均成功。
-- 遗留风险：设置、搜索结果、详情按钮装配和 Worker/Node 大入口仍需继续拆分；BK-AUD-201 未关闭；无 API/schema/持久化格式变化。
-
-## 2026-11-25 — BK-AUD-201 前端 AI Q&A controller 拆分
-
-- 问题/根因：AI 问答 dialog 的上下文选择、答案/出处渲染、请求体、loading/error 与详情 busy 状态原先内联在 `public/app.mjs`，切换书签后旧响应缺少 controller 级失效边界。
-- 修改文件：新增 `public/js/app/aiQa.mjs`、`tests/ai-qa-ui.test.js`；`public/app.mjs` 注入 controller；`scripts/ui-static-audit.mjs` 增加 RA-FE-015。
-- 核心修改：保持 auto/all/current-only scope、limit 约束、空问题提示、出处定位和 AI drawer 入口；答案用 `textContent`，出处字段 escaping；请求序列抑制旧结果，过期请求仍释放全局 busy 状态。
-- 验证：目标测试 3/3；`npm test` 93/93；`docs:check`、`ui:check`、`cf:check`、`cf:smoke`、`extension:check` 通过；入口 7,845 行（306.7KiB）；`ui:browser` 101/8/16 通过，截图已恢复基线；Docker build/start/healthy 通过；代码 head `0581c1f` 的 hosted CI `45570660662`（16/16）与 Docker workflow `45570660649` 均成功。
-- 遗留风险：设置、搜索结果、详情按钮和 Worker/Node 大入口仍需拆分；BK-AUD-201 未关闭；无 API/schema/持久化格式变化。
-
-## 2026-11-26 — BK-AUD-201 前端详情、搜索结果与设置任务域拆分
-
-- **问题/根因**：`public/app.mjs` 继续承载详情按钮/More 菜单及多项 AI 动作、搜索结果分页和选择状态；`public/settings.mjs` 继续承载设置任务确认、进度和输出渲染。异步状态与入口装配耦合，难以单独回归。
-- **修改**：新增 `public/js/app/detailActions.mjs`，集中详情保存/编辑/删除/恢复、预览/阅读、详情导航、More 菜单和 AI 动作分发；新增 `public/js/app/searchResults.mjs`，集中基础/高级查询、分页、load-more、loading/error、去重和选择清理；新增 `public/js/settingsDialogs.mjs`，集中设置任务确认、进度、成功/失败输出和重试。
-- **测试保护**：新增详情、搜索结果、设置任务 UI 单测各 3 项，共 9 项；静态审计增加 `RA-FE-016`、`RA-FE-017`、`RA-FE-018`。搜索 controller 抽离后首次浏览器启动发现建议词 controller 提前引用 `loadBookmarks` 的 TDZ，改为惰性 wrapper 后复测通过。
-- **验证**：目标测试 9/9；`npm test` 102/102；`npm run ui:check` 通过；`npm run ui:browser` 通过（101/8/16）；Docker `rainbow-audit-local` build 成功，隔离容器 `/api/health` 返回 `ok:true` 且 Docker health 为 `healthy`；本轮 hosted CI `45784164584`（16/16）与 Docker workflow `45784164590` 均成功。浏览器生成的截图/报告已恢复仓库既有审阅基线。
-- **入口变化**：`public/app.mjs` 7,845 → 7,589 行（306,216 bytes）；`public/settings.mjs` 当前 1,678 行（70,483 bytes）。无 API、schema、持久化格式或生产配置变化；未访问真实用户数据。
-- **遗留风险**：`BK-AUD-201` 未关闭；设置页剩余主渲染/事件装配、搜索与详情残余耦合、Worker/Node 其他大型入口仍需后续拆分。Draft PR 继续保持不合并、不部署生产。
+- 使用拥有 `sundays.ink` zone 的 Cloudflare 账号重新执行 `npm run cf:release`；生产 Worker 版本为 `ade2896c-7225-421a-b972-02a21321638e`，路由更新成功，远端 D1 migration 成功。
+- `https://bookmark.sundays.ink/api/health` 返回 200；生产远端 smoke 在 register 前因 D1 免费层每日 row read limit 超限失败，未创建临时账号、未访问真实用户数据。页面和数据 API 仍需等待配额恢复或升级后复验。
+- 为降低后续冷启动读放大，`src/worker.mjs` 增加 schema marker 快速路径，新增 `tests/worker-schema.test.js`；本地 `npm test` 106/106、`npm run cf:check`、`npm run cf:smoke` 通过。发布状态记录为“路由已部署，功能 smoke 受 D1 配额阻塞”，不提前宣称生产全链路通过。
