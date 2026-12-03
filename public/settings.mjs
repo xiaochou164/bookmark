@@ -1,6 +1,8 @@
 import { api } from './js/api.mjs';
 import { byId, escapeHtml as esc } from './js/utils.mjs';
 import { confirmDialogImpactHtml, dataListHtml as uiDataListHtml } from './js/uiComponents.mjs';
+import { createSettingsDialogController } from './js/settingsDialogs.mjs';
+import { createSettingsDataController } from './js/settingsData.mjs';
 import { initUiPreferenceControls } from './js/uiPreferences.mjs';
 
 function currentPath() {
@@ -92,6 +94,50 @@ function setStatus(text, { error = false } = {}) {
   el.setAttribute('aria-live', error ? 'assertive' : 'polite');
 }
 
+const settingsDialogController = createSettingsDialogController({
+  byId,
+  escapeHtml: esc,
+  confirmDialogImpactHtml,
+  formatDateTime,
+  setStatus
+});
+const {
+  confirmSettingsAction,
+  runSettingsTask,
+  settingsTaskPayload,
+  writeSettingsOutput
+} = settingsDialogController;
+
+const settingsDataController = createSettingsDataController({
+  api,
+  view,
+  byId,
+  escapeHtml: esc,
+  dataListHtml: uiDataListHtml,
+  copyTextToClipboard,
+  setStatus,
+  writeSettingsOutput,
+  confirmSettingsAction,
+  loadTokens,
+  loadSessions,
+  loadCollabShares,
+  loadAuditLogs,
+  loadPublicLinks,
+  loadBackups,
+  goLogin
+});
+const {
+  renderAuditLogs,
+  renderBackups,
+  renderDevices,
+  renderFolderSelectors,
+  renderProduct,
+  renderPublicLinks,
+  renderSessions,
+  renderShares,
+  renderTokens
+} = settingsDataController;
+
 function settingsSaveSnapshot() {
   return JSON.stringify(SETTINGS_SAVE_FIELD_IDS.map((id) => {
     const el = byId(id);
@@ -128,174 +174,6 @@ async function confirmDiscardSettingsChanges() {
     message: '存在尚未保存的设置改动。',
     impact: '离开后这些配置改动不会保存；任务输入和查询条件不受影响。',
     confirmText: '放弃改动'
-  });
-}
-
-function summarizePayload(payload) {
-  if (payload == null) return [];
-  if (Array.isArray(payload)) return [['条目数', String(payload.length)]];
-  if (typeof payload !== 'object') return [['结果', String(payload)]];
-  return Object.entries(payload)
-    .slice(0, 6)
-    .map(([key, value]) => {
-      let text = '';
-      if (Array.isArray(value)) text = `${value.length} 项`;
-      else if (value && typeof value === 'object') text = JSON.stringify(value).slice(0, 80);
-      else text = String(value ?? '');
-      return [key, text || '-'];
-    });
-}
-
-function settingsOutputStateMeta(state) {
-  const key = String(state || 'success');
-  const map = {
-    queued: ['info', 'queued'],
-    running: ['info', 'running'],
-    loading: ['info', 'running'],
-    succeeded: ['success', 'succeeded'],
-    success: ['success', 'succeeded'],
-    failed: ['danger', 'failed'],
-    error: ['danger', 'failed']
-  };
-  return map[key] || ['info', key];
-}
-
-function writeSettingsOutput(id, payload, {
-  title = '执行结果',
-  state = 'success',
-  rawLabel = '查看原始数据',
-  actionsHtml = ''
-} = {}) {
-  const el = byId(id);
-  if (!el) return;
-  const [chipClass, stateLabel] = settingsOutputStateMeta(state);
-  const fields = summarizePayload(payload);
-  const raw = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
-  el.innerHTML = `<div class="settings-output-card" data-state="${esc(state)}">
-    <div class="settings-output-head">
-      <strong>${esc(title)}</strong>
-      <span class="meta-chip ${esc(chipClass)}">${esc(stateLabel)}</span>
-    </div>
-    ${fields.length ? `<div class="settings-output-grid">${fields.map(([key, value]) => `<div class="settings-output-field"><span>${esc(key)}</span><strong>${esc(value)}</strong></div>`).join('')}</div>` : ''}
-    <details>
-      <summary>${esc(rawLabel)}</summary>
-      <pre>${esc(raw || '')}</pre>
-    </details>
-    ${actionsHtml ? `<div class="settings-output-actions">${actionsHtml}</div>` : ''}
-  </div>`;
-}
-
-function settingsTaskProgress(payload, status) {
-  const task = payload?.task || payload;
-  const progress = task?.progress || payload?.progress || {};
-  if (typeof progress.percent === 'number') return `${Math.round(progress.percent)}%`;
-  const done = Number(progress.done ?? progress.processed ?? progress.succeeded ?? 0) || 0;
-  const total = Number(progress.total ?? progress.count ?? 0) || 0;
-  if (total) return `${done}/${total}`;
-  return status === 'succeeded' ? '100%' : '等待结果';
-}
-
-function settingsTaskPayload(status, {
-  startedAt,
-  finishedAt = Date.now(),
-  result = null,
-  error = null
-} = {}) {
-  const payload = {
-    状态: status,
-    进度: settingsTaskProgress(result, status),
-    开始时间: formatDateTime(startedAt),
-    更新时间: formatDateTime(finishedAt)
-  };
-  if (error) payload.错误 = String(error?.message || error);
-  if (result) payload.结果 = result;
-  return payload;
-}
-
-async function runSettingsTask({
-  outputId,
-  title,
-  run,
-  onSuccess = null,
-  successStatus = '操作完成',
-  errorStatus = '操作失败'
-}) {
-  const startedAt = Date.now();
-  writeSettingsOutput(outputId, settingsTaskPayload('running', { startedAt, finishedAt: startedAt }), {
-    title,
-    state: 'running'
-  });
-  try {
-    const out = await run();
-    await onSuccess?.(out);
-    const status = String(out?.task?.status || out?.status || 'succeeded');
-    const finalStatus = status === 'failed' ? 'failed' : status === 'queued' || status === 'running' ? status : 'succeeded';
-    writeSettingsOutput(outputId, settingsTaskPayload(finalStatus, { startedAt, result: out }), {
-      title,
-      state: finalStatus
-    });
-    setStatus(typeof successStatus === 'function' ? successStatus(out) : successStatus);
-    return out;
-  } catch (err) {
-    const retryId = `${outputId}-${Date.now()}`;
-    writeSettingsOutput(outputId, settingsTaskPayload('failed', { startedAt, error: err }), {
-      title: `${title}失败`,
-      state: 'failed',
-      actionsHtml: `<button type="button" class="ghost danger" data-settings-task-retry="${esc(retryId)}">重试</button>`
-    });
-    byId(outputId)?.querySelector(`[data-settings-task-retry="${CSS.escape(retryId)}"]`)?.addEventListener('click', () => {
-      runSettingsTask({ outputId, title, run, onSuccess, successStatus, errorStatus });
-    });
-    setStatus(err.message || errorStatus, { error: true });
-    return null;
-  }
-}
-
-function confirmSettingsAction({
-  title = '确认操作',
-  message = '请确认是否继续。',
-  impact = '该操作可能无法撤销。',
-  confirmText = '确认'
-} = {}) {
-  const dialog = byId('settingsConfirmDialog');
-  const titleEl = byId('settingsConfirmTitle');
-  const messageEl = byId('settingsConfirmMessage');
-  const impactEl = byId('settingsConfirmImpact');
-  const cancelBtn = byId('settingsConfirmCancelBtn');
-  const okBtn = byId('settingsConfirmOkBtn');
-  if (!dialog || !cancelBtn || !okBtn) return Promise.resolve(false);
-  if (titleEl) titleEl.textContent = title;
-  if (messageEl) messageEl.textContent = message;
-  if (impactEl) {
-    impactEl.innerHTML = confirmDialogImpactHtml(impact);
-  }
-  okBtn.textContent = confirmText;
-  return new Promise((resolve) => {
-    let settled = false;
-    const cleanup = (result) => {
-      if (settled) return;
-      settled = true;
-      cancelBtn.removeEventListener('click', onCancel);
-      okBtn.removeEventListener('click', onOk);
-      dialog.removeEventListener('cancel', onCancel);
-      dialog.removeEventListener('close', onClose);
-      resolve(result);
-    };
-    const onCancel = () => {
-      if (dialog.open) dialog.close('cancel');
-      cleanup(false);
-    };
-    const onOk = () => {
-      if (dialog.open) dialog.close('confirm');
-      cleanup(true);
-    };
-    const onClose = () => cleanup(dialog.returnValue === 'confirm');
-    cancelBtn.addEventListener('click', onCancel);
-    okBtn.addEventListener('click', onOk);
-    dialog.addEventListener('cancel', onCancel);
-    dialog.addEventListener('close', onClose);
-    dialog.showModal();
-    cancelBtn.focus();
   });
 }
 
@@ -466,286 +344,6 @@ async function copyTextToClipboard(text) {
 
 function formatDateTime(value) {
   return value ? new Date(Number(value)).toLocaleString() : '-';
-}
-
-function settingsDataListHtml(items, { empty = '暂无数据。' } = {}) {
-  return uiDataListHtml(items, { empty });
-}
-
-function bindSettingsDataList(root) {
-  root?.querySelectorAll('[data-settings-copy]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const value = button.getAttribute('data-settings-copy') || '';
-      const label = button.getAttribute('data-settings-copy-label') || '内容';
-      const ok = await copyTextToClipboard(value).catch(() => false);
-      setStatus(ok ? `${label}已复制` : `${label}复制失败`, { error: !ok });
-    });
-  });
-}
-
-function renderTokens() {
-  writeSettingsOutput('settingsTokenOutput', view.latestPlainToken || '尚未创建 Token。', {
-    title: view.latestPlainToken ? '新 Token 已创建（仅展示一次）' : 'Token 状态',
-    state: view.latestPlainToken ? 'success' : 'loading',
-    rawLabel: '查看 Token 内容'
-  });
-  const list = byId('settingsTokensList');
-  list.innerHTML = settingsDataListHtml((view.tokens || []).map((t) => ({
-    title: t.name || 'API Token',
-    status: t.revokedAt ? '已吊销' : '有效',
-    statusTone: t.revokedAt ? 'danger' : 'success',
-    fields: [
-      { label: '前缀', value: t.tokenPrefix || '-' },
-      { label: '创建时间', value: formatDateTime(t.createdAt) },
-      { label: '权限', value: (t.scopes || []).join(', ') || '*' },
-      { label: 'Token ID', value: t.id, copy: true }
-    ],
-    actions: t.revokedAt ? '' : `<button type="button" class="ghost danger" data-revoke-token="${esc(t.id)}">吊销</button>`
-  })), { empty: '暂无 API Token。' });
-  bindSettingsDataList(list);
-
-  list.querySelectorAll('[data-revoke-token]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const tokenId = btn.getAttribute('data-revoke-token');
-      if (!tokenId) return;
-      const ok = await confirmSettingsAction({
-        title: '吊销 API Token',
-        message: '确认吊销这个 Token？',
-        impact: `Token ${tokenId} 将立即失效，依赖它的脚本或扩展请求会失败。`,
-        confirmText: '吊销'
-      });
-      if (!ok) return;
-      await api(`/api/auth/tokens/${encodeURIComponent(tokenId)}`, { method: 'DELETE' });
-      await loadTokens();
-      setStatus('已吊销 Token');
-    });
-  });
-}
-
-function renderSessions() {
-  const list = byId('settingsSessionsList');
-  list.innerHTML = settingsDataListHtml((view.sessions || []).map((s) => {
-    const current = String(s.id) === String(view.currentSessionId || '');
-    const can吊销 = !s.revokedAt;
-    return {
-      title: current ? '当前会话' : '会话',
-      subtitle: s.userAgent || '（无 User-Agent）',
-      status: s.status || (s.revokedAt ? '已吊销' : '有效'),
-      statusTone: s.revokedAt ? 'danger' : 'success',
-      fields: [
-        { label: 'IP', value: s.ip || '-' },
-        { label: '最近活跃', value: formatDateTime(s.lastSeenAt) },
-        { label: '会话 ID', value: s.id, copy: true }
-      ],
-      actions: can吊销 ? `<button type="button" class="ghost danger" data-revoke-session="${esc(s.id)}">${current ? '退出此会话' : '吊销'}</button>` : ''
-    };
-  }), { empty: '暂无会话。' });
-  bindSettingsDataList(list);
-
-  list.querySelectorAll('[data-revoke-session]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const sessionId = btn.getAttribute('data-revoke-session');
-      if (!sessionId) return;
-      const ok = await confirmSettingsAction({
-        title: '吊销登录会话',
-        message: '确认吊销这个会话？',
-        impact: `会话 ${sessionId} 会立即失效；如果是当前会话，你会被带回登录页。`,
-        confirmText: '吊销'
-      });
-      if (!ok) return;
-      await api(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
-      if (String(sessionId) === String(view.currentSessionId || '')) {
-        goLogin();
-        return;
-      }
-      await loadSessions();
-      setStatus('会话已吊销');
-    });
-  });
-}
-
-function renderDevices() {
-  const list = byId('settingsDevicesList');
-  list.innerHTML = settingsDataListHtml((view.devices || []).map((d) => ({
-    title: `${d.app || '扩展'} ${d.extensionVersion || d.appVersion || ''}`.trim(),
-    status: d.status || '未知',
-    statusTone: d.status === 'active' ? 'success' : 'info',
-    fields: [
-      { label: '平台', value: d.platform || '-' },
-      { label: '同步后端', value: d.syncBackend || '-' },
-      { label: '最近活跃', value: formatDateTime(d.lastSeenAt) },
-      { label: '设备 ID', value: d.deviceId || '', copy: true }
-    ]
-  })), { empty: '暂无已上报的同步设备。' });
-  bindSettingsDataList(list);
-}
-
-function folderOptionsHtml(items = []) {
-  const folders = (items || []).filter((f) => String(f.id) !== 'root');
-  if (!folders.length) return '<option value="root">根目录</option>';
-  return folders
-    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
-    .map((f) => `<option value="${esc(f.id)}">${esc(f.name || '未命名')}</option>`)
-    .join('');
-}
-
-function renderFolderSelectors() {
-  const html = folderOptionsHtml(view.folders);
-  if (byId('shareFolderSelect')) byId('shareFolderSelect').innerHTML = html;
-  if (byId('publicFolderSelect')) byId('publicFolderSelect').innerHTML = html;
-}
-
-function renderShares() {
-  const ownedEl = byId('shareOwnedList');
-  const incomingEl = byId('shareIncomingList');
-  const owned = view.shares?.owned || [];
-  const incoming = view.shares?.incoming || [];
-  const shareStatus = (s) => (s.status === 'accepted' ? '已接受' : s.status === 'revoked' ? '已撤销' : '待接受');
-  const shareTone = (s) => (s.status === 'accepted' ? 'success' : s.status === 'revoked' ? 'danger' : 'warning');
-  ownedEl.innerHTML = '<div class="settings-data-list-title muted">我发起的共享</div>' + settingsDataListHtml(owned.map((s) => ({
-    title: s.inviteEmail || '未填写邮箱',
-    status: shareStatus(s),
-    statusTone: shareTone(s),
-    fields: [
-      { label: '集合', value: s.folderId, copy: true },
-      { label: '角色', value: s.role === 'editor' ? '可编辑' : '只读' },
-      { label: '共享 ID', value: s.id, copy: true }
-    ],
-    actions: `<button type="button" class="ghost" data-share-role="${esc(s.id)}">切换角色</button>
-      <button type="button" class="ghost danger" data-share-delete="${esc(s.id)}">删除</button>`
-  })), { empty: '暂无已创建共享。' });
-  incomingEl.innerHTML = '<div class="settings-data-list-title muted">收到的共享</div>' + settingsDataListHtml(incoming.map((s) => ({
-    title: s.inviteEmail || '共享邀请',
-    status: shareStatus(s),
-    statusTone: shareTone(s),
-    fields: [
-      { label: '集合', value: s.folderId, copy: true },
-      { label: '角色', value: s.role === 'editor' ? '可编辑' : '只读' },
-      { label: '共享 ID', value: s.id, copy: true }
-    ],
-    actions: s.status === 'accepted' ? '' : `<button type="button" class="ghost" data-share-accept="${esc(s.id)}">接受</button>`
-  })), { empty: '暂无收到的共享。' });
-  bindSettingsDataList(ownedEl);
-  bindSettingsDataList(incomingEl);
-
-  ownedEl.querySelectorAll('[data-share-delete]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-share-delete');
-      if (!id) return;
-      const ok = await confirmSettingsAction({
-        title: '删除共享邀请',
-        message: '确认删除这个共享邀请？',
-        impact: `共享邀请 ${id} 会被删除，收件人将无法继续接受该邀请。`,
-        confirmText: '删除'
-      });
-      if (!ok) return;
-      await api(`/api/collab/shares/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      await loadCollabShares();
-      await loadAuditLogs();
-      setStatus('共享已删除');
-    });
-  });
-  ownedEl.querySelectorAll('[data-share-role]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-share-role');
-      const item = owned.find((x) => String(x.id) === String(id));
-      if (!item) return;
-      const role = item.role === 'viewer' ? 'editor' : 'viewer';
-      await api(`/api/collab/shares/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ role }) });
-      await loadCollabShares();
-      await loadAuditLogs();
-      setStatus('共享已更新');
-    });
-  });
-  incomingEl.querySelectorAll('[data-share-accept]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-share-accept');
-      if (!id) return;
-      await api(`/api/collab/shares/${encodeURIComponent(id)}/accept`, { method: 'POST', body: JSON.stringify({}) });
-      await loadCollabShares();
-      await loadAuditLogs();
-      setStatus('已接受共享');
-    });
-  });
-}
-
-function renderPublicLinks() {
-  const list = byId('publicLinksList');
-  const items = view.publicLinks || [];
-  list.innerHTML = settingsDataListHtml(items.map((p) => {
-    const publicUrl = `/public/c/${encodeURIComponent(p.token)}`;
-    return {
-      title: p.title || '共享集合',
-      subtitle: p.description || '',
-      status: p.enabled ? '启用' : '停用',
-      statusTone: p.enabled ? 'success' : 'warning',
-      fields: [
-        { label: '公开地址', value: publicUrl, href: publicUrl, copy: true },
-        { label: '链接 ID', value: p.id, copy: true }
-      ],
-      actions: `<button type="button" class="ghost" data-public-toggle="${esc(p.id)}">${p.enabled ? '停用' : '启用'}</button>
-        <button type="button" class="ghost danger" data-public-delete="${esc(p.id)}">删除</button>`
-    };
-  }), { empty: '暂无公开链接。' });
-  bindSettingsDataList(list);
-  list.querySelectorAll('[data-public-toggle]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-public-toggle');
-      const item = items.find((x) => String(x.id) === String(id));
-      if (!item) return;
-      await api(`/api/collab/public-links/${encodeURIComponent(id)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ enabled: !item.enabled })
-      });
-      await loadPublicLinks();
-      await loadAuditLogs();
-      setStatus('公开链接已更新');
-    });
-  });
-  list.querySelectorAll('[data-public-delete]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-public-delete');
-      if (!id) return;
-      const ok = await confirmSettingsAction({
-        title: '删除公开链接',
-        message: '确认删除这个公开链接？',
-        impact: `公开链接 ${id} 会失效，已分享出去的访问地址将无法继续打开。`,
-        confirmText: '删除'
-      });
-      if (!ok) return;
-      await api(`/api/collab/public-links/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      await loadPublicLinks();
-      await loadAuditLogs();
-      setStatus('公开链接已删除');
-    });
-  });
-}
-
-function renderAuditLogs() {
-  const list = byId('auditList');
-  const items = view.auditLogs || [];
-  list.innerHTML = settingsDataListHtml(items.map((row) => ({
-    title: row.action || '-',
-    status: formatDateTime(row.createdAt),
-    statusTone: 'info',
-    fields: [
-      { label: '资源类型', value: row.resourceType || '-' },
-      { label: '资源 ID', value: row.resourceId || '', copy: true }
-    ],
-    detailsLabel: '查看 payload',
-    details: `<pre class="settings-audit-payload">${esc(JSON.stringify(row.payload || {}, null, 2))}</pre>`
-  })), { empty: '暂无审计日志。' });
-  bindSettingsDataList(list);
-}
-
-function renderProduct() {
-  if (view.entitlement) {
-    byId('productPlanSelect').value = view.entitlement.plan || 'free';
-    writeSettingsOutput('productEntitlementOutput', { entitlement: view.entitlement, subscription: view.subscription || null }, { title: '套餐能力' });
-  }
-  if (view.quota) {
-    writeSettingsOutput('quotaOutput', view.quota, { title: '配额状态' });
-  }
 }
 
 function renderAiAuditPanel(payload = {}) {
@@ -940,39 +538,6 @@ function renderDedupeGroups() {
     if (view.dedupePage >= totalPages) return;
     view.dedupePage += 1;
     renderDedupeGroups();
-  });
-}
-
-function renderBackups() {
-  const list = byId('backupList');
-  const items = view.backups || [];
-  list.innerHTML = settingsDataListHtml(items.map((b) => ({
-    title: b.id || '备份',
-    status: formatDateTime(b.createdAt),
-    statusTone: 'info',
-    fields: [
-      { label: '备份 ID', value: b.id, copy: true },
-      { label: '下载地址', value: b.file?.url || '', href: b.file?.url || '', copy: Boolean(b.file?.url) }
-    ],
-    detailsLabel: '查看摘要',
-    details: `<pre>${esc(JSON.stringify(b.summary || {}, null, 2))}</pre>`,
-    actions: `<button type="button" class="ghost" data-backup-restore="${esc(b.id)}">恢复</button>`
-  })), { empty: '暂无备份。' });
-  bindSettingsDataList(list);
-  list.querySelectorAll('[data-backup-restore]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-backup-restore');
-      if (!id) return;
-      const ok = await confirmSettingsAction({
-        title: '恢复备份',
-        message: '确认将该备份恢复到当前账号数据？',
-        impact: `备份 ${id} 会写回当前账号数据。恢复前请确认已经了解覆盖范围。`,
-        confirmText: '恢复'
-      });
-      if (!ok) return;
-      const out = await api(`/api/product/backups/${encodeURIComponent(id)}/restore`, { method: 'POST', body: JSON.stringify({}) });
-      setStatus(`备份已恢复：${out?.restored?.id || id}`);
-    });
   });
 }
 
