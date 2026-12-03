@@ -73,6 +73,7 @@ const aiQaSource = read('public/js/app/aiQa.mjs');
 const detailActionsSource = read('public/js/app/detailActions.mjs');
 const searchResultsSource = read('public/js/app/searchResults.mjs');
 const settingsDialogsSource = read('public/js/settingsDialogs.mjs');
+const settingsDataSource = read('public/js/settingsData.mjs');
 const sidebarModuleSource = read('public/js/app/sidebar.mjs');
 const layoutCss = read('public/css/layout.css');
 const responsiveCssSource = read('public/css/responsive.css');
@@ -146,6 +147,9 @@ if (!appSource.includes('createSearchResultsController') || !searchResultsSource
 const settingsEntrySource = read('public/settings.mjs');
 if (!settingsEntrySource.includes('createSettingsDialogController') || !settingsDialogsSource.includes('confirmSettingsAction') || !settingsDialogsSource.includes('runSettingsTask') || !settingsDialogsSource.includes('data-settings-task-retry')) {
   failures.push('RA-FE-018 settings confirmation dialog and task feedback must use a dedicated controller');
+}
+if (!settingsEntrySource.includes('createSettingsDataController') || !settingsDataSource.includes('renderTokens') || !settingsDataSource.includes('renderPublicLinks') || !settingsDataSource.includes('renderBackups') || !settingsDataSource.includes('folderOptionsHtml')) {
+  failures.push('RA-FE-019 settings data/list rendering must use a dedicated controller');
 }
 const systemRoutesSource = read('src/routes/systemRoutes.js');
 const workerSource = read('src/worker.mjs');
